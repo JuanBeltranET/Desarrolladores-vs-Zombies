@@ -148,6 +148,97 @@ namespace Project2
             return checked((int)comando.LastInsertedId);
         }
 
+        public List<UsuarioRegistrado> ObtenerUsuariosRegistrados()
+        {
+            using MySqlConnection conexion = ObtenerConexion();
+            conexion.Open();
+
+            const string consulta = @"
+                SELECT id_players, nombre
+                FROM Datos_de_usuario
+                ORDER BY id_players DESC;";
+            using MySqlCommand comando = new MySqlCommand(consulta, conexion);
+            using MySqlDataReader lector = comando.ExecuteReader();
+
+            List<UsuarioRegistrado> usuarios = new List<UsuarioRegistrado>();
+            while (lector.Read())
+            {
+                usuarios.Add(new UsuarioRegistrado
+                {
+                    Id = lector.GetInt32(0),
+                    Nombre = lector.GetString(1)
+                });
+            }
+
+            return usuarios;
+        }
+
+        public void EliminarUsuarioYDatos(int idJugador)
+        {
+            if (idJugador <= 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(idJugador));
+            }
+
+            using MySqlConnection conexion = ObtenerConexion();
+            conexion.Open();
+            using MySqlTransaction transaccion = conexion.BeginTransaction();
+
+            try
+            {
+                void Ejecutar(string consulta)
+                {
+                    using MySqlCommand comando = new MySqlCommand(consulta, conexion, transaccion);
+                    comando.Parameters.AddWithValue("@idJugador", idJugador);
+                    comando.ExecuteNonQuery();
+                }
+
+                Ejecutar(@"
+                    DELETE FROM Estado_final_de_la_partida
+                    WHERE id_Partidas IN (
+                        SELECT id_Partidas FROM Partidas WHERE id_players = @idJugador
+                    );");
+                Ejecutar(@"
+                    DELETE FROM Acciones_del_Jugador
+                    WHERE id_Partidas IN (
+                        SELECT id_Partidas FROM Partidas WHERE id_players = @idJugador
+                    );");
+                Ejecutar(@"
+                    DELETE FROM `Registro_de_Daño_Recibido`
+                    WHERE id_Partidas IN (
+                        SELECT id_Partidas FROM Partidas WHERE id_players = @idJugador
+                    );");
+                Ejecutar(@"
+                    DELETE FROM `Registro_de_encuentros_jugador_zombie`
+                    WHERE id_Partidas IN (
+                        SELECT id_Partidas FROM Partidas WHERE id_players = @idJugador
+                    );");
+                Ejecutar(@"
+                    DELETE relacion
+                    FROM Tabla_Intermedia_zombie AS relacion
+                    INNER JOIN Instancias_Activas_por_Sesion AS instancia
+                        ON instancia.id_ZombieInstances = relacion.id_ZombieInstances
+                    INNER JOIN Partidas AS partida
+                        ON partida.id_Partidas = instancia.id_Partidas
+                    WHERE partida.id_players = @idJugador;");
+                Ejecutar(@"
+                    DELETE instancia
+                    FROM Instancias_Activas_por_Sesion AS instancia
+                    INNER JOIN Partidas AS partida
+                        ON partida.id_Partidas = instancia.id_Partidas
+                    WHERE partida.id_players = @idJugador;");
+                Ejecutar("DELETE FROM Partidas WHERE id_players = @idJugador;");
+                Ejecutar("DELETE FROM Datos_de_usuario WHERE id_players = @idJugador;");
+
+                transaccion.Commit();
+            }
+            catch
+            {
+                transaccion.Rollback();
+                throw;
+            }
+        }
+
         public void GuardarPartida(
             int idJugador,
             DateTime fechaInicio,

@@ -79,6 +79,7 @@ namespace Project2
         private float tiempoAcumuladoPuntaje;
         private int puntajeTiempo;
         private int idJugadorActual;
+        private bool usuariosRegistradosCargados;
         private DateTime inicioPartida;
         private float tiempoSupervivenciaPartida;
         private bool partidaGuardada;
@@ -375,12 +376,54 @@ namespace Project2
             {
                 if (!uiGame.RegistroCompletado)
                 {
+                    if (!usuariosRegistradosCargados)
+                    {
+                        try
+                        {
+                            uiGame.EstablecerUsuariosRegistrados(
+                                new ConexionBD().ObtenerUsuariosRegistrados()
+                            );
+                        }
+                        catch (Exception ex)
+                        {
+                            Debug.WriteLine("Error al cargar usuarios registrados: " + ex);
+                            uiGame.MostrarEstadoRegistro("No se pudieron cargar usuarios: " + ex.Message);
+                        }
+
+                        usuariosRegistradosCargados = true;
+                    }
+
                     bool solicitarRegistro = uiGame.ActualizarRegistro(
                         mouseActual,
                         clicNuevo,
                         teclado,
                         tecladoAnterior
                     );
+
+                    if (uiGame.IdUsuarioSeleccionado > 0)
+                    {
+                        idJugadorActual = uiGame.IdUsuarioSeleccionado;
+                        uiGame.MarcarRegistroCompletado();
+                    }
+
+                    if (uiGame.IdUsuarioAEliminar > 0)
+                    {
+                        int idUsuarioEliminar = uiGame.IdUsuarioAEliminar;
+                        try
+                        {
+                            new ConexionBD().EliminarUsuarioYDatos(idUsuarioEliminar);
+                            uiGame.CompletarEliminacionUsuario(idUsuarioEliminar);
+                            if (idJugadorActual == idUsuarioEliminar)
+                            {
+                                idJugadorActual = 0;
+                            }
+                        }
+                        catch (Exception ex)
+                        {
+                            Debug.WriteLine("Error al eliminar usuario y sus datos: " + ex);
+                            uiGame.FalloEliminacionUsuario(ex.Message);
+                        }
+                    }
 
                     if (solicitarRegistro && uiGame.ObtenerDatosRegistro(
                         out string nombre,
