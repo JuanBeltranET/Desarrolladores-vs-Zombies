@@ -57,6 +57,12 @@ namespace Project2
         };
         private int campoRegistroActivo = -1;
         private string estadoRegistro = "Completa los datos para registrarte.";
+        private readonly List<UsuarioRegistrado> usuariosRegistrados = new List<UsuarioRegistrado>();
+        private int paginaUsuarios;
+        private const int UsuariosPorPagina = 6;
+        private int idUsuarioPendienteEliminar;
+        public int IdUsuarioAEliminar { get; private set; }
+        public int IdUsuarioSeleccionado { get; private set; }
         public bool RegistroCompletado { get; private set; }
 
         public UIGame(
@@ -224,6 +230,7 @@ namespace Project2
                 out Rectangle[] campos,
                 out Rectangle botonGuardar
             );
+            ObtenerRectangulosUsuarios(out Rectangle[] filasUsuarios, out Rectangle botonAnterior, out Rectangle botonSiguiente);
 
             spriteBatch.Draw(overlay, panel, Color.Black * 0.82f);
             spriteBatch.Draw(overlay, new Rectangle(panel.X, panel.Y, panel.Width, 3), Color.DarkRed);
@@ -256,6 +263,99 @@ namespace Project2
                 new Vector2(panel.X + 12, botonGuardar.Bottom + 8),
                 Color.White
             );
+
+            spriteBatch.DrawString(
+                FuenteRegistro,
+                "Usuarios Registrados",
+                new Vector2(filasUsuarios.Length > 0 ? filasUsuarios[0].X : panel.Center.X + 12, panel.Y + 48),
+                Color.White
+            );
+
+            if (usuariosRegistrados.Count == 0)
+            {
+                spriteBatch.DrawString(
+                    FuenteRegistro,
+                    "Aún no hay jugadores guardados.",
+                    new Vector2(panel.Center.X + 12, panel.Y + 86),
+                    Color.LightGray
+                );
+            }
+            else
+            {
+                int primerUsuario = paginaUsuarios * UsuariosPorPagina;
+                for (int i = 0; i < filasUsuarios.Length; i++)
+                {
+                    UsuarioRegistrado usuario = usuariosRegistrados[primerUsuario + i];
+                    int anchoNombre = filasUsuarios[i].Width - 66;
+                    Rectangle rectNombre = new Rectangle(
+                        filasUsuarios[i].X,
+                        filasUsuarios[i].Y,
+                        anchoNombre,
+                        filasUsuarios[i].Height
+                    );
+                    Rectangle rectEliminar = new Rectangle(
+                        rectNombre.Right + 4,
+                        filasUsuarios[i].Y,
+                        filasUsuarios[i].Width - anchoNombre - 4,
+                        filasUsuarios[i].Height
+                    );
+                    Color fondoFila = usuario.Id == IdUsuarioSeleccionado ? Color.DarkGreen : Color.DimGray;
+                    spriteBatch.Draw(overlay, rectNombre, fondoFila);
+                    string textoUsuario = AjustarTexto(
+                        $"{usuario.Nombre}  (#{usuario.Id})",
+                        rectNombre.Width - 12,
+                        FuenteRegistro
+                    );
+                    spriteBatch.DrawString(
+                        FuenteRegistro,
+                        textoUsuario,
+                        new Vector2(rectNombre.X + 6, rectNombre.Y + 4),
+                        Color.White
+                    );
+                    spriteBatch.Draw(overlay, rectEliminar, Color.DarkRed);
+                    DibujarTextoCentrado("Eliminar", rectEliminar, FuenteRegistro);
+                }
+
+                if (usuariosRegistrados.Count > UsuariosPorPagina)
+                {
+                    spriteBatch.Draw(overlay, botonAnterior, Color.DarkSlateGray);
+                    DibujarTextoCentrado("Anterior", botonAnterior, FuenteRegistro);
+                    spriteBatch.Draw(overlay, botonSiguiente, Color.DarkSlateGray);
+                    DibujarTextoCentrado("Siguiente", botonSiguiente, FuenteRegistro);
+                }
+            }
+
+            if (idUsuarioPendienteEliminar > 0)
+            {
+                DibujarConfirmacionEliminar();
+            }
+        }
+
+        private void DibujarConfirmacionEliminar()
+        {
+            Rectangle panelConfirmacion = new Rectangle(
+                (graphicsDevice.Viewport.Width - 430) / 2,
+                (graphicsDevice.Viewport.Height - 150) / 2,
+                430,
+                150
+            );
+            Rectangle botonCancelar = new Rectangle(panelConfirmacion.X + 20, panelConfirmacion.Bottom - 48, 180, 34);
+            Rectangle botonConfirmar = new Rectangle(panelConfirmacion.Right - 200, panelConfirmacion.Bottom - 48, 180, 34);
+            UsuarioRegistrado usuario = usuariosRegistrados.Find(u => u.Id == idUsuarioPendienteEliminar);
+            string nombre = usuario == null ? "este jugador" : usuario.Nombre;
+
+            spriteBatch.Draw(overlay, new Rectangle(0, 0, graphicsDevice.Viewport.Width, graphicsDevice.Viewport.Height), Color.Black * 0.65f);
+            spriteBatch.Draw(overlay, panelConfirmacion, Color.DarkSlateGray);
+            spriteBatch.DrawString(
+                FuenteRegistro,
+                AjustarTexto($"¿Eliminar a {nombre} y todos sus datos?", panelConfirmacion.Width - 24, FuenteRegistro),
+                new Vector2(panelConfirmacion.X + 12, panelConfirmacion.Y + 24),
+                Color.White
+            );
+            spriteBatch.Draw(overlay, botonCancelar, Color.Gray);
+            DibujarTextoCentrado("Cancelar", botonCancelar, FuenteRegistro);
+            spriteBatch.Draw(overlay, botonConfirmar, Color.DarkRed);
+            DibujarTextoCentrado("Eliminar datos", botonConfirmar, FuenteRegistro);
         }
 
         private void ObtenerRectangulosRegistro(
@@ -263,21 +363,43 @@ namespace Project2
             out Rectangle[] campos,
             out Rectangle botonGuardar)
         {
-            int ancho = Math.Min(440, graphicsDevice.Viewport.Width - 40);
-            const int alto = 260;
+            int ancho = Math.Min(860, graphicsDevice.Viewport.Width - 40);
+            const int alto = 390;
             int x = (graphicsDevice.Viewport.Width - ancho) / 2;
             int y = (graphicsDevice.Viewport.Height - alto) / 2;
             panel = new Rectangle(x, y, ancho, alto);
 
             campos = new Rectangle[camposRegistro.Length];
-            int anchoCampo = ancho - 24;
+            int anchoCampo = (ancho - 48) / 2;
             for (int i = 0; i < campos.Length; i++)
             {
-                int yCampo = y + 64 + i * 48;
+                int yCampo = y + 92 + i * 58;
                 campos[i] = new Rectangle(x + 12, yCampo, anchoCampo, 27);
             }
 
-            botonGuardar = new Rectangle(x + 12, y + 166, ancho - 24, 34);
+            botonGuardar = new Rectangle(x + 12, y + 222, anchoCampo, 34);
+        }
+
+        private void ObtenerRectangulosUsuarios(
+            out Rectangle[] filas,
+            out Rectangle botonAnterior,
+            out Rectangle botonSiguiente)
+        {
+            ObtenerRectangulosRegistro(out Rectangle panel, out _, out _);
+            int primerUsuario = paginaUsuarios * UsuariosPorPagina;
+            int cantidad = Math.Min(UsuariosPorPagina, Math.Max(0, usuariosRegistrados.Count - primerUsuario));
+            int x = panel.X + panel.Width / 2 + 8;
+            int ancho = panel.Right - x - 12;
+            filas = new Rectangle[cantidad];
+            for (int i = 0; i < cantidad; i++)
+            {
+                filas[i] = new Rectangle(x, panel.Y + 82 + i * 34, ancho, 30);
+            }
+
+            int yBotones = panel.Y + 300;
+            int anchoBoton = Math.Max(70, (ancho - 8) / 2);
+            botonAnterior = new Rectangle(x, yBotones, anchoBoton, 30);
+            botonSiguiente = new Rectangle(x + anchoBoton + 8, yBotones, anchoBoton, 30);
         }
 
         private string AjustarTexto(string texto, int anchoMaximo)
@@ -362,6 +484,36 @@ namespace Project2
 
         public bool ActualizarRegistro(MouseState mouse, bool clicNuevo, KeyboardState teclado, KeyboardState tecladoAnterior)
         {
+            if (idUsuarioPendienteEliminar > 0)
+            {
+                if (clicNuevo)
+                {
+                    Rectangle panelConfirmacion = new Rectangle(
+                        (graphicsDevice.Viewport.Width - 430) / 2,
+                        (graphicsDevice.Viewport.Height - 150) / 2,
+                        430,
+                        150
+                    );
+                    Rectangle botonCancelar = new Rectangle(panelConfirmacion.X + 20, panelConfirmacion.Bottom - 48, 180, 34);
+                    Rectangle botonConfirmar = new Rectangle(panelConfirmacion.Right - 200, panelConfirmacion.Bottom - 48, 180, 34);
+
+                    if (botonConfirmar.Contains(mouse.Position))
+                    {
+                        IdUsuarioAEliminar = idUsuarioPendienteEliminar;
+                        idUsuarioPendienteEliminar = 0;
+                        return false;
+                    }
+
+                    if (botonCancelar.Contains(mouse.Position))
+                    {
+                        idUsuarioPendienteEliminar = 0;
+                        return false;
+                    }
+                }
+
+                return false;
+            }
+
             ObtenerRectangulosRegistro(
                 out Rectangle panel,
                 out Rectangle[] campos,
@@ -384,6 +536,38 @@ namespace Project2
                 if (botonGuardar.Contains(mouse.Position))
                 {
                     return true;
+                }
+
+                ObtenerRectangulosUsuarios(out Rectangle[] filasUsuarios, out Rectangle botonAnterior, out Rectangle botonSiguiente);
+                int primerUsuario = paginaUsuarios * UsuariosPorPagina;
+                for (int i = 0; i < filasUsuarios.Length; i++)
+                {
+                    int anchoNombre = filasUsuarios[i].Width - 66;
+                    Rectangle rectNombre = new Rectangle(filasUsuarios[i].X, filasUsuarios[i].Y, anchoNombre, filasUsuarios[i].Height);
+                    Rectangle rectEliminar = new Rectangle(rectNombre.Right + 4, filasUsuarios[i].Y, filasUsuarios[i].Width - anchoNombre - 4, filasUsuarios[i].Height);
+                    if (rectEliminar.Contains(mouse.Position))
+                    {
+                        idUsuarioPendienteEliminar = usuariosRegistrados[primerUsuario + i].Id;
+                        estadoRegistro = "Confirma si quieres eliminar este usuario y sus datos.";
+                        return false;
+                    }
+
+                    if (rectNombre.Contains(mouse.Position))
+                    {
+                        IdUsuarioSeleccionado = usuariosRegistrados[primerUsuario + i].Id;
+                        estadoRegistro = "Usuario seleccionado. Ya puedes jugar con este perfil.";
+                        return false;
+                    }
+                }
+
+                int paginas = (usuariosRegistrados.Count + UsuariosPorPagina - 1) / UsuariosPorPagina;
+                if (paginas > 1 && botonAnterior.Contains(mouse.Position))
+                {
+                    paginaUsuarios = Math.Max(0, paginaUsuarios - 1);
+                }
+                else if (paginas > 1 && botonSiguiente.Contains(mouse.Position))
+                {
+                    paginaUsuarios = Math.Min(paginas - 1, paginaUsuarios + 1);
                 }
             }
 
@@ -493,6 +677,33 @@ namespace Project2
         public void MarcarRegistroCompletado()
         {
             RegistroCompletado = true;
+        }
+
+        public void EstablecerUsuariosRegistrados(IEnumerable<UsuarioRegistrado> usuarios)
+        {
+            usuariosRegistrados.Clear();
+            usuariosRegistrados.AddRange(usuarios);
+            paginaUsuarios = 0;
+        }
+
+        public void CompletarEliminacionUsuario(int idUsuario)
+        {
+            usuariosRegistrados.RemoveAll(usuario => usuario.Id == idUsuario);
+            if (IdUsuarioSeleccionado == idUsuario)
+            {
+                IdUsuarioSeleccionado = 0;
+            }
+
+            int ultimaPagina = Math.Max(0, (usuariosRegistrados.Count - 1) / UsuariosPorPagina);
+            paginaUsuarios = Math.Min(paginaUsuarios, ultimaPagina);
+            IdUsuarioAEliminar = 0;
+            estadoRegistro = "Usuario y todos sus datos eliminados.";
+        }
+
+        public void FalloEliminacionUsuario(string mensaje)
+        {
+            IdUsuarioAEliminar = 0;
+            estadoRegistro = "No se pudo eliminar: " + mensaje;
         }
 
         public void MostrarEstadoRegistro(string mensaje)
