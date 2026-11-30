@@ -1,7 +1,9 @@
-using Microsoft.Xna.Framework;
+﻿using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
 using System;
+using System.Collections.Generic;
+using System.Globalization;
 
 namespace Project2
 {
@@ -41,11 +43,21 @@ namespace Project2
         private Texture2D comer;
 
         private SpriteFont TipoLetra;
+        private SpriteFont FuenteRegistro;
 
         private Rectangle rectBotonJugar;
         private Rectangle rectOpciones;
         private Rectangle spriteBotonJugarNormal;
         private Rectangle spriteBotonJugarHover;
+
+        private readonly string[] camposRegistro = { "", DateTime.Today.ToString("yyyy-MM-dd") };
+        private readonly string[] etiquetasRegistro =
+        {
+            "Nombre", "Fecha ingreso (AAAA-MM-DD)"
+        };
+        private int campoRegistroActivo = -1;
+        private string estadoRegistro = "Completa los datos para registrarte.";
+        public bool RegistroCompletado { get; private set; }
 
         public UIGame(
             GraphicsDevice graphicsDevice,
@@ -74,7 +86,8 @@ namespace Project2
             Texture2D atacar,
             Texture2D arma,
             Texture2D comer,
-            SpriteFont TipoLetra
+            SpriteFont TipoLetra,
+            SpriteFont fuenteRegistro
         )
         {
             this.graphicsDevice = graphicsDevice;
@@ -108,6 +121,7 @@ namespace Project2
             this.comer = comer;
 
             this.TipoLetra = TipoLetra;
+            this.FuenteRegistro = fuenteRegistro;
 
             // Configurar el boton Jugar
             int altoFrameBotonJugar = botonJugar.Width;
@@ -157,6 +171,13 @@ namespace Project2
                 Color.White
             );
 
+            if (!RegistroCompletado)
+            {
+                DibujarRegistro();
+                spriteBatch.End();
+                return;
+            }
+
             const int anchoLogo = 360;
             int altoLogo = logo.Height * anchoLogo / logo.Width;
 
@@ -194,6 +215,289 @@ namespace Project2
             );
 
             spriteBatch.End();
+        }
+
+        private void DibujarRegistro()
+        {
+            ObtenerRectangulosRegistro(
+                out Rectangle panel,
+                out Rectangle[] campos,
+                out Rectangle botonGuardar
+            );
+
+            spriteBatch.Draw(overlay, panel, Color.Black * 0.82f);
+            spriteBatch.Draw(overlay, new Rectangle(panel.X, panel.Y, panel.Width, 3), Color.DarkRed);
+            spriteBatch.DrawString(FuenteRegistro, "Registro del jugador", new Vector2(panel.X + 12, panel.Y + 10), Color.White);
+
+            for (int i = 0; i < campos.Length; i++)
+            {
+                float yEtiqueta = campos[i].Y - FuenteRegistro.LineSpacing - 2;
+                spriteBatch.DrawString(
+                    FuenteRegistro,
+                    etiquetasRegistro[i],
+                    new Vector2(campos[i].X, yEtiqueta),
+                    Color.White
+                );
+                spriteBatch.Draw(overlay, campos[i], i == campoRegistroActivo ? Color.DarkSlateGray : Color.DimGray);
+                string texto = AjustarTexto(camposRegistro[i], campos[i].Width - 10, FuenteRegistro);
+                spriteBatch.DrawString(
+                    FuenteRegistro,
+                    texto,
+                    new Vector2(campos[i].X + 5, campos[i].Y + 4),
+                    Color.White
+                );
+            }
+
+            spriteBatch.Draw(overlay, botonGuardar, Color.DarkRed);
+            DibujarTextoCentrado("Guardar registro", botonGuardar, FuenteRegistro);
+            spriteBatch.DrawString(
+                FuenteRegistro,
+                AjustarTextoEnLineas(estadoRegistro, panel.Width - 24, FuenteRegistro, 2),
+                new Vector2(panel.X + 12, botonGuardar.Bottom + 8),
+                Color.White
+            );
+        }
+
+        private void ObtenerRectangulosRegistro(
+            out Rectangle panel,
+            out Rectangle[] campos,
+            out Rectangle botonGuardar)
+        {
+            int ancho = Math.Min(440, graphicsDevice.Viewport.Width - 40);
+            const int alto = 260;
+            int x = (graphicsDevice.Viewport.Width - ancho) / 2;
+            int y = (graphicsDevice.Viewport.Height - alto) / 2;
+            panel = new Rectangle(x, y, ancho, alto);
+
+            campos = new Rectangle[camposRegistro.Length];
+            int anchoCampo = ancho - 24;
+            for (int i = 0; i < campos.Length; i++)
+            {
+                int yCampo = y + 64 + i * 48;
+                campos[i] = new Rectangle(x + 12, yCampo, anchoCampo, 27);
+            }
+
+            botonGuardar = new Rectangle(x + 12, y + 166, ancho - 24, 34);
+        }
+
+        private string AjustarTexto(string texto, int anchoMaximo)
+        {
+            return AjustarTexto(texto, anchoMaximo, TipoLetra);
+        }
+
+        private string AjustarTexto(string texto, int anchoMaximo, SpriteFont fuente)
+        {
+            while (texto.Length > 0 && fuente.MeasureString(texto).X > anchoMaximo)
+            {
+                texto = texto.Substring(1);
+            }
+
+            return texto;
+        }
+
+        private string AjustarTextoEnLineas(string texto, int anchoMaximo, SpriteFont fuente, int maxLineas)
+        {
+            string[] palabras = texto
+                .Replace("\r", " ")
+                .Replace("\n", " ")
+                .Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            List<string> lineas = new List<string>();
+            string lineaActual = "";
+            bool truncado = false;
+
+            foreach (string palabra in palabras)
+            {
+                string candidato = lineaActual.Length == 0
+                    ? palabra
+                    : lineaActual + " " + palabra;
+
+                if (fuente.MeasureString(candidato).X <= anchoMaximo)
+                {
+                    lineaActual = candidato;
+                    continue;
+                }
+
+                if (lineaActual.Length > 0)
+                {
+                    lineas.Add(lineaActual);
+                    lineaActual = "";
+                }
+
+                if (lineas.Count >= maxLineas)
+                {
+                    truncado = true;
+                    break;
+                }
+
+                lineaActual = palabra;
+            }
+
+            if (lineaActual.Length > 0)
+            {
+                if (lineas.Count < maxLineas)
+                {
+                    lineas.Add(lineaActual);
+                }
+                else
+                {
+                    truncado = true;
+                }
+            }
+
+            if (truncado && lineas.Count > 0)
+            {
+                int ultima = lineas.Count - 1;
+                string textoUltima = lineas[ultima];
+                while (textoUltima.Length > 0 &&
+                    fuente.MeasureString(textoUltima + "...").X > anchoMaximo)
+                {
+                    textoUltima = textoUltima.Substring(0, textoUltima.Length - 1);
+                }
+
+                lineas[ultima] = textoUltima + "...";
+            }
+
+            return string.Join("\n", lineas);
+        }
+
+        public bool ActualizarRegistro(MouseState mouse, bool clicNuevo, KeyboardState teclado, KeyboardState tecladoAnterior)
+        {
+            ObtenerRectangulosRegistro(
+                out Rectangle panel,
+                out Rectangle[] campos,
+                out Rectangle botonGuardar
+            );
+
+            if (clicNuevo)
+            {
+                campoRegistroActivo = -1;
+                for (int i = 0; i < campos.Length; i++)
+                {
+                    if (campos[i].Contains(mouse.Position))
+                    {
+                        campoRegistroActivo = i;
+                        estadoRegistro = "Escribe los datos y pulsa Guardar.";
+                        break;
+                    }
+                }
+
+                if (botonGuardar.Contains(mouse.Position))
+                {
+                    return true;
+                }
+            }
+
+            if (campoRegistroActivo >= 0)
+            {
+                bool shift = teclado.IsKeyDown(Keys.LeftShift) || teclado.IsKeyDown(Keys.RightShift);
+                foreach (Keys key in teclado.GetPressedKeys())
+                {
+                    if (tecladoAnterior.IsKeyDown(key))
+                    {
+                        continue;
+                    }
+
+                    if (key == Keys.Back)
+                    {
+                        string actual = camposRegistro[campoRegistroActivo];
+                        if (actual.Length > 0)
+                        {
+                            camposRegistro[campoRegistroActivo] = actual.Substring(0, actual.Length - 1);
+                        }
+                    }
+                    else if (key == Keys.Tab)
+                    {
+                        campoRegistroActivo = (campoRegistroActivo + 1) % campos.Length;
+                    }
+                    else if (key == Keys.Enter)
+                    {
+                        return true;
+                    }
+                    else
+                    {
+                        AgregarCaracterRegistro(key, shift);
+                    }
+                }
+            }
+
+            return false;
+        }
+
+        private void AgregarCaracterRegistro(Keys key, bool shift)
+        {
+            string valor = camposRegistro[campoRegistroActivo];
+            bool esFecha = campoRegistroActivo >= 1;
+            char caracter;
+
+            if (key >= Keys.A && key <= Keys.Z && campoRegistroActivo == 0)
+            {
+                caracter = (char)((shift ? 'A' : 'a') + (key - Keys.A));
+            }
+            else if (key >= Keys.D0 && key <= Keys.D9)
+            {
+                caracter = (char)('0' + (key - Keys.D0));
+            }
+            else if (key >= Keys.NumPad0 && key <= Keys.NumPad9)
+            {
+                caracter = (char)('0' + (key - Keys.NumPad0));
+            }
+            else if (key == Keys.Space && campoRegistroActivo == 0)
+            {
+                caracter = ' ';
+            }
+            else if (key == Keys.OemMinus && esFecha)
+            {
+                caracter = '-';
+            }
+            else
+            {
+                return;
+            }
+
+            int limite = campoRegistroActivo == 0 ? 50 : 10;
+            if (valor.Length < limite)
+            {
+                camposRegistro[campoRegistroActivo] += caracter;
+            }
+        }
+
+        public bool ContienePanelRegistro(Point posicion)
+        {
+            ObtenerRectangulosRegistro(out Rectangle panel, out _, out _);
+            return panel.Contains(posicion);
+        }
+
+        public bool ObtenerDatosRegistro(
+            out string nombre,
+            out string fechaIngreso)
+        {
+            nombre = camposRegistro[0].Trim();
+            fechaIngreso = camposRegistro[1];
+
+            if (nombre.Length == 0)
+            {
+                estadoRegistro = "El nombre es obligatorio.";
+                return false;
+            }
+
+            const string formatoFecha = "yyyy-MM-dd";
+            if (!DateTime.TryParseExact(fechaIngreso, formatoFecha, CultureInfo.InvariantCulture, DateTimeStyles.None, out _))
+            {
+                estadoRegistro = "Usa una fecha de ingreso válida: AAAA-MM-DD.";
+                return false;
+            }
+
+            return true;
+        }
+
+        public void MarcarRegistroCompletado()
+        {
+            RegistroCompletado = true;
+        }
+
+        public void MostrarEstadoRegistro(string mensaje)
+        {
+            estadoRegistro = mensaje;
         }
 
         // MENU DE OPCIONES
@@ -401,15 +705,6 @@ namespace Project2
                     xAccion, yTeclado,
                     comer.Width * 2,
                     comer.Height * 2
-                ),
-                Color.White
-            );
-
-            spriteBatch.Draw(
-               exitGame,
-                new Vector2(
-                    0,
-                    graphicsDevice.Viewport.Height - exitGame.Height
                 ),
                 Color.White
             );
@@ -750,10 +1045,15 @@ namespace Project2
 
         private void DibujarTextoCentrado(string texto, Rectangle destino)
         {
+            DibujarTextoCentrado(texto, destino, TipoLetra);
+        }
+
+        private void DibujarTextoCentrado(string texto, Rectangle destino, SpriteFont fuente)
+        {
             const float escalaTexto = 1.1f;
-            Vector2 medida = TipoLetra.MeasureString(texto) * escalaTexto;
+            Vector2 medida = fuente.MeasureString(texto) * escalaTexto;
             spriteBatch.DrawString(
-                TipoLetra,
+                fuente,
                 texto,
                 new Vector2(
                     destino.Center.X - medida.X / 2f,

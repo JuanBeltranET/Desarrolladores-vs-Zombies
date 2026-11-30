@@ -24,13 +24,26 @@ namespace Project2
             public float TimerAnimacion;
             public int Frame;
             public bool EsOleadaEspecial;
+            public RegistroZombiePartida Registro { get; }
 
-            public ZombieInstancia(int x, int y, int ancho, int alto, int vida, bool esOleadaEspecial = false)
+            public ZombieInstancia(
+                int x,
+                int y,
+                int ancho,
+                int alto,
+                int vida,
+                string tipo,
+                bool esOleadaEspecial = false)
             {
                 Posicion = new Vector2(x, y);
                 Hitbox = new Rectangle(x, y, ancho, alto);
                 Vida = vida;
                 EsOleadaEspecial = esOleadaEspecial;
+                Registro = new RegistroZombiePartida
+                {
+                    Tipo = tipo,
+                    VidaActual = vida
+                };
             }
         }
 
@@ -63,6 +76,9 @@ namespace Project2
         private readonly List<ZombieInstancia> zombiesNormales = new List<ZombieInstancia>();
         private readonly List<ZombieInstancia> zombiesSalvajes = new List<ZombieInstancia>();
         private readonly List<ZombieInstancia> zombiesTanque = new List<ZombieInstancia>();
+        private readonly List<RegistroZombiePartida> historialZombies = new List<RegistroZombiePartida>();
+        private readonly List<RegistroDanoPartida> danosRecibidos = new List<RegistroDanoPartida>();
+        private readonly List<RegistroEncuentroPartida> encuentros = new List<RegistroEncuentroPartida>();
         private readonly Rectangle[] framesZombie = new Rectangle[7];
         private readonly Rectangle[] framesZombieSalvaje = new Rectangle[7];
         private readonly Rectangle[] framesZombieTanque = new Rectangle[7];
@@ -85,6 +101,7 @@ namespace Project2
         public bool ZombieNormalEnAgua => zombieNormalEnAgua;
         public bool ZombieSalvajeEnAgua => zombieSalvajeEnAgua;
         public bool PartidaGanada => partidaGanada;
+        public bool EstaEnModoInfinito => continuacionActiva;
         public int Puntaje { get; private set; }
         public float MultiplicadorPuntaje { get; set; } = 1f;
         public int ZombiesNormalesEliminados { get; private set; }
@@ -92,6 +109,9 @@ namespace Project2
         public int ZombiesTanqueEliminados { get; private set; }
         public int ZombiesEliminadosTotal =>
             ZombiesNormalesEliminados + ZombiesSalvajesEliminados + ZombiesTanqueEliminados;
+        public IReadOnlyList<RegistroZombiePartida> HistorialZombies => historialZombies;
+        public IReadOnlyList<RegistroDanoPartida> DanosRecibidos => danosRecibidos;
+        public IReadOnlyList<RegistroEncuentroPartida> Encuentros => encuentros;
 
         public ZombieSpawn(
             GraphicsDevice graphicsDevice,
@@ -124,6 +144,9 @@ namespace Project2
             zombiesNormales.Clear();
             zombiesSalvajes.Clear();
             zombiesTanque.Clear();
+            historialZombies.Clear();
+            danosRecibidos.Clear();
+            encuentros.Clear();
             zombiesEliminadosFase = 0;
             zombiesOleadaRestantes = 0;
             zombiesAparecidosPorPartida = 0;
@@ -152,9 +175,9 @@ namespace Project2
             zombiesOleadaRestantes = 0;
             zombiesEliminadosFase = 0;
             zombiesAparecidosPorPartida = 0;
-            zombiesNormales.Clear();
-            zombiesSalvajes.Clear();
-            zombiesTanque.Clear();
+            RetirarZombies(zombiesNormales);
+            RetirarZombies(zombiesSalvajes);
+            RetirarZombies(zombiesTanque);
             velocidadOriginal.Clear();
 
             continuacionActiva = true;
@@ -170,13 +193,13 @@ namespace Project2
             if (!continuacionActiva)
             {
                 ActualizarAparicionZombie(
-                    zombiesNormales, ref tiempoAparicionZombie,
+                    zombiesNormales, TipoZombie.Normal, ref tiempoAparicionZombie,
                     VidaMaximaZombie, 35, 50,
                     IntervaloMinimoNormal, IntervaloMaximoNormal, tiempo
                 );
             }
             ActualizarAparicionZombie(
-                zombiesSalvajes, ref tiempoAparicionSalvaje,
+                zombiesSalvajes, TipoZombie.Salvaje, ref tiempoAparicionSalvaje,
                 VidaMaximaZombieSalvaje, 45, 57,
                 continuacionActiva ? 3 : IntervaloMinimoSalvaje,
                 continuacionActiva ? 5 : IntervaloMaximoSalvaje,
@@ -193,7 +216,7 @@ namespace Project2
                 }
             }
             ActualizarAparicionZombie(
-                zombiesTanque, ref tiempoAparicionTanque,
+                zombiesTanque, TipoZombie.Tanque, ref tiempoAparicionTanque,
                 VidaMaximaZombieTanque, 35, 57,
                 continuacionActiva ? 20 : IntervaloMinimoTanque,
                 continuacionActiva ? 28 : IntervaloMaximoTanque,
@@ -229,13 +252,13 @@ namespace Project2
         {
             for (int i = 0; i < ZombiesSalvajesOleadaInfinita; i++)
             {
-                zombiesSalvajes.Add(CrearZombie(45, 57, VidaMaximaZombieSalvaje));
+                zombiesSalvajes.Add(CrearZombie(45, 57, VidaMaximaZombieSalvaje, TipoZombie.Salvaje));
                 velocidadOriginal[zombiesSalvajes[zombiesSalvajes.Count - 1]] = 90f;
             }
 
             for (int i = 0; i < ZombiesTanqueOleadaInfinita; i++)
             {
-                zombiesTanque.Add(CrearZombie(35, 57, VidaMaximaZombieTanque));
+                zombiesTanque.Add(CrearZombie(35, 57, VidaMaximaZombieTanque, TipoZombie.Tanque));
                 velocidadOriginal[zombiesTanque[zombiesTanque.Count - 1]] = 35f;
             }
         }
@@ -275,15 +298,15 @@ namespace Project2
 
         public bool IntentarColisionConJugador(Rectangle hitboxJugador, out int dano)
         {
-            if (IntentarColisionConLista(zombiesNormales, hitboxJugador, 2, out dano))
+            if (IntentarColisionConLista(zombiesNormales, TipoZombie.Normal, hitboxJugador, 2, out dano))
             {
                 return true;
             }
-            if (IntentarColisionConLista(zombiesSalvajes, hitboxJugador, 1, out dano))
+            if (IntentarColisionConLista(zombiesSalvajes, TipoZombie.Salvaje, hitboxJugador, 1, out dano))
             {
                 return true;
             }
-            return IntentarColisionConLista(zombiesTanque, hitboxJugador, 3, out dano);
+            return IntentarColisionConLista(zombiesTanque, TipoZombie.Tanque, hitboxJugador, 3, out dano);
         }
 
         public void Draw(SpriteBatch spriteBatch)
@@ -295,6 +318,7 @@ namespace Project2
 
         private void ActualizarAparicionZombie(
             List<ZombieInstancia> zombies,
+            TipoZombie tipo,
             ref float tiempoAparicion,
             int vidaMaxima,
             int ancho,
@@ -315,7 +339,7 @@ namespace Project2
                 return;
             }
 
-            zombies.Add(CrearZombie(ancho, alto, vidaMaxima));
+            zombies.Add(CrearZombie(ancho, alto, vidaMaxima, tipo));
             velocidadOriginal[zombies[zombies.Count - 1]] = VelocidadBase(vidaMaxima);
             tiempoAparicion = TiempoHastaProximaAparicion(intervaloMinimo, intervaloMaximo);
         }
@@ -324,13 +348,40 @@ namespace Project2
             int ancho,
             int alto,
             int vidaMaxima,
+            TipoZombie tipo,
             bool esOleadaEspecial = false)
         {
             int yMaximo = Math.Max(limitesPasto.Y + 1, limitesPasto.Bottom - alto + 1);
             int x = graphicsDevice.Viewport.Width + random.Next(20, 121);
             int y = random.Next(limitesPasto.Y, yMaximo);
             zombiesAparecidosPorPartida++;
-            return new ZombieInstancia(x, y, ancho, alto, vidaMaxima, esOleadaEspecial);
+            ZombieInstancia zombie = new ZombieInstancia(
+                x, y, ancho, alto, vidaMaxima, NombreTipo(tipo), esOleadaEspecial
+            );
+            historialZombies.Add(zombie.Registro);
+            return zombie;
+        }
+
+        private static string NombreTipo(TipoZombie tipo)
+        {
+            return tipo switch
+            {
+                TipoZombie.Normal => "Normal",
+                TipoZombie.Salvaje => "Salvaje",
+                TipoZombie.Tanque => "Tanque",
+                _ => throw new ArgumentOutOfRangeException(nameof(tipo))
+            };
+        }
+
+        private void RetirarZombies(List<ZombieInstancia> zombies)
+        {
+            foreach (ZombieInstancia zombie in zombies)
+            {
+                zombie.Registro.VidaActual = 0;
+                velocidadOriginal.Remove(zombie);
+            }
+
+            zombies.Clear();
         }
 
         private int ContarZombiesActivos()
@@ -343,18 +394,18 @@ namespace Project2
             oleadaEspecialActiva = true;
             oleadaEspecialPendiente = false;
             zombiesOleadaRestantes = ZombiesSalvajesOleada + ZombiesTanqueOleada;
-            zombiesNormales.Clear();
-            zombiesSalvajes.Clear();
-            zombiesTanque.Clear();
+            RetirarZombies(zombiesNormales);
+            RetirarZombies(zombiesSalvajes);
+            RetirarZombies(zombiesTanque);
 
             for (int i = 0; i < ZombiesSalvajesOleada; i++)
             {
-                zombiesSalvajes.Add(CrearZombie(45, 57, VidaMaximaZombieSalvaje, true));
+                zombiesSalvajes.Add(CrearZombie(45, 57, VidaMaximaZombieSalvaje, TipoZombie.Salvaje, true));
                 velocidadOriginal[zombiesSalvajes[zombiesSalvajes.Count - 1]] = 90f;
             }
             for (int i = 0; i < ZombiesTanqueOleada; i++)
             {
-                zombiesTanque.Add(CrearZombie(35, 57, VidaMaximaZombieTanque, true));
+                zombiesTanque.Add(CrearZombie(35, 57, VidaMaximaZombieTanque, TipoZombie.Tanque, true));
                 velocidadOriginal[zombiesTanque[zombiesTanque.Count - 1]] = 35f;
             }
         }
@@ -419,6 +470,7 @@ namespace Project2
                 }
 
                 zombie.Vida = Math.Max(0, zombie.Vida - Math.Max(1, multiplicadorDano));
+                zombie.Registro.VidaActual = zombie.Vida;
                 Debug.WriteLine($"Zombie alcanzado; vida restante: {zombie.Vida}");
                 if (zombie.Vida == 0)
                 {
@@ -455,10 +507,12 @@ namespace Project2
                 int dano = Math.Max(1, multiplicadorDano);
                 zombie.GolpesEspada += dano;
                 zombie.Vida = Math.Max(0, zombie.Vida - dano);
+                zombie.Registro.VidaActual = zombie.Vida;
                 Debug.WriteLine($"Impacto de espada: {zombie.GolpesEspada}/{golpesNecesarios}");
 
                 if (zombie.GolpesEspada >= golpesNecesarios || zombie.Vida == 0)
                 {
+                    zombie.Registro.VidaActual = 0;
                     zombies.RemoveAt(i);
                     velocidadOriginal.Remove(zombie);
                     AgregarPuntaje(puntos);
@@ -499,6 +553,7 @@ namespace Project2
 
         private bool IntentarColisionConLista(
             List<ZombieInstancia> zombies,
+            TipoZombie tipo,
             Rectangle hitboxJugador,
             int danoZombie,
             out int dano)
@@ -512,6 +567,23 @@ namespace Project2
                 }
 
                 dano = danoZombie;
+                Vector2 centroJugador = new Vector2(hitboxJugador.Center.X, hitboxJugador.Center.Y);
+                Vector2 centroZombie = new Vector2(zombie.Hitbox.Center.X, zombie.Hitbox.Center.Y);
+                int distancia = (int)Math.Round(Vector2.Distance(centroJugador, centroZombie));
+                string nombreTipo = NombreTipo(tipo);
+                danosRecibidos.Add(new RegistroDanoPartida
+                {
+                    ValorDano = danoZombie,
+                    ZonaImpacto = "Jugador",
+                    TipoZombie = nombreTipo
+                });
+                encuentros.Add(new RegistroEncuentroPartida
+                {
+                    DistanciaInicial = distancia,
+                    Resultado = $"Daño recibido: {danoZombie}",
+                    TipoZombie = nombreTipo
+                });
+                zombie.Registro.VidaActual = 0;
                 zombies.RemoveAt(i);
                 velocidadOriginal.Remove(zombie);
                 RegistrarZombieEliminado(zombie, false);

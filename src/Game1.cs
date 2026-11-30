@@ -78,6 +78,10 @@ namespace Project2
         private float tiempoBoostActivo;
         private float tiempoAcumuladoPuntaje;
         private int puntajeTiempo;
+        private int idJugadorActual;
+        private DateTime inicioPartida;
+        private float tiempoSupervivenciaPartida;
+        private bool partidaGuardada;
 
         // Control del mouse
         MouseState mouseAnterior;
@@ -180,6 +184,7 @@ namespace Project2
 
             //LETRA
             TipoLetra = Content.Load<SpriteFont>("fuente/TipoLetra");
+            SpriteFont fuenteRegistro = Content.Load<SpriteFont>("fuente/FuenteRegistro");
 
             juegoBase = new JuegoBase(
                 GraphicsDevice,
@@ -202,7 +207,8 @@ namespace Project2
                 texturaOverlayPausa, nivel1, nivel2, nivel1texto, nivel2texto,
                 Items, boost, boostatk, tecladoZ, tecladoX, tecladoC, teclado1,
                 teclado2, tecladoEspacio, correr, inventario, atacar, arma, comer,
-                TipoLetra
+                TipoLetra,
+                fuenteRegistro
             );
         }
 
@@ -251,6 +257,7 @@ namespace Project2
 
             if (hitboxJugador.Intersects(hitboxBoost))
             {
+                juegoBase.RegistrarAccion(4, posicionFiolina);
                 boostDisponible = false;
                 hitboxBoost = Rectangle.Empty;
                 tiempoBoostActivo = 15f;
@@ -267,6 +274,9 @@ namespace Project2
             MediaPlayer.IsRepeating = true;
             MediaPlayer.Play(nivelDosSeleccionado ? musicaNivelDos : backgroundMusic);
             ReiniciarPosiciones();
+            inicioPartida = DateTime.Now;
+            tiempoSupervivenciaPartida = 0f;
+            partidaGuardada = false;
         }
 
         private Rectangle ObtenerRectanguloAguaNivelDos()
@@ -298,7 +308,12 @@ namespace Project2
             // SALIR DEL JUEGO
             if (teclado.IsKeyDown(Keys.Escape))
             {
+                if (estadoActual == EstadoJuego.Jugando)
+                {
+                    FinalizarPartida();
+                }
                 Exit();
+                return;
             }
 
             bool clicNuevo = mouseActual.LeftButton == ButtonState.Pressed &&
@@ -307,6 +322,7 @@ namespace Project2
             // La pantalla de derrota solo permite volver al menu.
             if (juegoBase.Vida <= 0)
             {
+                FinalizarPartida();
                 uiGame.ObtenerRectanguloVolverAlMenu(out Rectangle rectVolverMenu);
                 bool volverConTeclado = teclado.IsKeyDown(Keys.Back) &&
                     tecladoAnterior.IsKeyUp(Keys.Back);
@@ -336,6 +352,7 @@ namespace Project2
 
                 if (clicNuevo && rectVolver.Contains(mouseActual.Position))
                 {
+                    FinalizarPartida();
                     estadoActual = EstadoJuego.Menu;
                     MediaPlayer.IsRepeating = false;
                     MediaPlayer.Play(MusicaMenu);
@@ -356,6 +373,40 @@ namespace Project2
             // Los menús gestionan aquí únicamente la entrada; se dibujan en Draw.
             if (estadoActual == EstadoJuego.Menu)
             {
+                if (!uiGame.RegistroCompletado)
+                {
+                    bool solicitarRegistro = uiGame.ActualizarRegistro(
+                        mouseActual,
+                        clicNuevo,
+                        teclado,
+                        tecladoAnterior
+                    );
+
+                    if (solicitarRegistro && uiGame.ObtenerDatosRegistro(
+                        out string nombre,
+                        out string fechaIngreso))
+                    {
+                        try
+                        {
+                            idJugadorActual = new ConexionBD().GuardarRegistro(
+                                nombre,
+                                fechaIngreso
+                            );
+                            uiGame.MarcarRegistroCompletado();
+                        }
+                        catch (Exception ex)
+                        {
+                            Debug.WriteLine("Error al guardar el registro: " + ex);
+                            uiGame.MostrarEstadoRegistro("Error al guardar: " + ex.Message);
+                        }
+                    }
+
+                    mouseAnterior = mouseActual;
+                    tecladoAnterior = teclado;
+                    base.Update(gameTime);
+                    return;
+                }
+
                 if (clicNuevo)
                 {
                     if (uiGame.ObtenerRectBotonJugar().Contains(mouseActual.Position))
@@ -428,6 +479,7 @@ namespace Project2
             if (teclado.IsKeyDown(Keys.Back) &&
                 tecladoAnterior.IsKeyUp(Keys.Back))
             {
+                FinalizarPartida();
                 estadoActual = EstadoJuego.Menu;
                 MediaPlayer.IsRepeating = false;
                 MediaPlayer.Play(MusicaMenu);
@@ -482,6 +534,7 @@ namespace Project2
             }
 
             tiempoAcumuladoPuntaje += tiempo;
+            tiempoSupervivenciaPartida += tiempo;
             while (tiempoAcumuladoPuntaje >= 1f)
             {
                 puntajeTiempo += 100;
@@ -633,6 +686,48 @@ namespace Project2
             }
 
             base.Update(gameTime);
+        }
+
+        private void FinalizarPartida()
+        {
+            if (partidaGuardada || idJugadorActual <= 0 || inicioPartida == default)
+            {
+                return;
+            }
+
+            partidaGuardada = true;
+            try
+            {
+                new ConexionBD().GuardarPartida(
+                    idJugadorActual,
+                    inicioPartida,
+                    DateTime.Now,
+                    (int)Math.Floor(tiempoSupervivenciaPartida),
+                    nivelDosSeleccionado ? 2 : 1,
+                    zombieSpawn.Puntaje + puntajeTiempo,
+                    zombieSpawn.EstaEnModoInfinito ? "vivo" : "muerto",
+                    zombieSpawn.ZombiesEliminadosTotal,
+                    zombieSpawn.HistorialZombies,
+                    zombieSpawn.DanosRecibidos,
+                    zombieSpawn.Encuentros,
+                    juegoBase.HistorialAcciones
+                );
+                Debug.WriteLine("Partida guardada correctamente en XAMPP.");
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine("Error al guardar la partida: " + ex);
+            }
+        }
+
+        protected override void OnExiting(object sender, ExitingEventArgs args)
+        {
+            if (estadoActual == EstadoJuego.Jugando)
+            {
+                FinalizarPartida();
+            }
+
+            base.OnExiting(sender, args);
         }
 
         // DIBUJAR JUEGO

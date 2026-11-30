@@ -38,6 +38,8 @@ namespace Project2
         private readonly Rectangle _fotogramaQuieto = new Rectangle(71, 3, 29, 50);
         private readonly List<(Vector2 Posicion, int Direccion)> _proyectiles =
             new List<(Vector2 Posicion, int Direccion)>();
+        private readonly List<RegistroAccionPartida> _historialAcciones =
+            new List<RegistroAccionPartida>();
 
         private float _stamina = StaminaMaximaSegundos;
         private float _tiempoAtaqueEspada;
@@ -54,6 +56,7 @@ namespace Project2
         private bool _miraIzquierda;
 
         public int Vida { get; private set; } = VidaMaxima;
+        public IReadOnlyList<RegistroAccionPartida> HistorialAcciones => _historialAcciones;
 
         public JuegoBase(
             GraphicsDevice graphicsDevice,
@@ -113,6 +116,18 @@ namespace Project2
             _fotogramaActual = 0;
             _miraIzquierda = false;
             _proyectiles.Clear();
+            _historialAcciones.Clear();
+        }
+
+        public void RegistrarAccion(int recursoUsado, Vector2 posicion)
+        {
+            int x = Math.Max(0, (int)posicion.X);
+            int y = Math.Max(0, (int)posicion.Y);
+            _historialAcciones.Add(new RegistroAccionPartida
+            {
+                RecursoUsado = recursoUsado,
+                Coordenadas = checked(x * 1000 + y)
+            });
         }
 
         public void ActualizarOrientacionHorizontal(bool izquierda, bool derecha)
@@ -178,18 +193,21 @@ namespace Project2
             {
                 Vida = Math.Min(VidaMaxima, Vida + 1);
                 _tiempoRecargaManzana = TiempoRecargaManzana;
+                RegistrarAccion(1, posicionFiolina);
             }
 
             if (_inventarioVisible && teclado.IsKeyDown(Keys.D1) && tecladoAnterior.IsKeyUp(Keys.D1))
             {
                 _pistolaSeleccionada = true;
                 _espadaSeleccionada = false;
+                RegistrarAccion(2, posicionFiolina);
             }
 
             if (_inventarioVisible && teclado.IsKeyDown(Keys.D2) && tecladoAnterior.IsKeyUp(Keys.D2))
             {
                 _espadaSeleccionada = true;
                 _pistolaSeleccionada = false;
+                RegistrarAccion(3, posicionFiolina);
             }
 
             if (_ataqueEspadaActivo)
@@ -207,6 +225,7 @@ namespace Project2
                 _tiempoAtaqueEspada = 0.25f;
                 _enfriamientoAtaqueEspada = IntervaloAtaqueEspada;
                 ataqueEspadaIniciado = true;
+                RegistrarAccion(3, posicionFiolina);
             }
 
             _tiempoHastaDisparo = Math.Max(0f, _tiempoHastaDisparo - tiempo);
@@ -216,6 +235,7 @@ namespace Project2
                 float posicionX = direccion < 0 ? posicionFiolina.X - 10 : posicionFiolina.X + 30;
                 _proyectiles.Add((new Vector2(posicionX, posicionFiolina.Y + 18), direccion));
                 _tiempoHastaDisparo = IntervaloDisparoPistola;
+                RegistrarAccion(2, posicionFiolina);
             }
 
             for (int i = _proyectiles.Count - 1; i >= 0; i--)
