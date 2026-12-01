@@ -38,8 +38,8 @@ namespace Project2
         private readonly Rectangle _fotogramaQuieto = new Rectangle(71, 3, 29, 50);
         private readonly List<(Vector2 Posicion, int Direccion)> _proyectiles =
             new List<(Vector2 Posicion, int Direccion)>();
-        private readonly List<RegistroAccionPartida> _historialAcciones =
-            new List<RegistroAccionPartida>();
+        private readonly ColaCircular<RegistroAccionPartida> _historialAcciones =
+            new ColaCircular<RegistroAccionPartida>();
 
         private float _stamina = StaminaMaximaSegundos;
         private float _tiempoAtaqueEspada;

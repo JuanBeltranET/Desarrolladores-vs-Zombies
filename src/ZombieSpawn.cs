@@ -24,7 +24,8 @@ namespace Project2
             public float TimerAnimacion;
             public int Frame;
             public bool EsOleadaEspecial;
-            public RegistroZombiePartida Registro { get; }
+            public RegistroZombiePartida Registro;
+            public int IndiceRegistro;
 
             public ZombieInstancia(
                 int x,
@@ -44,6 +45,7 @@ namespace Project2
                     Tipo = tipo,
                     VidaActual = vida
                 };
+                IndiceRegistro = -1;
             }
         }
 
@@ -76,9 +78,9 @@ namespace Project2
         private readonly List<ZombieInstancia> zombiesNormales = new List<ZombieInstancia>();
         private readonly List<ZombieInstancia> zombiesSalvajes = new List<ZombieInstancia>();
         private readonly List<ZombieInstancia> zombiesTanque = new List<ZombieInstancia>();
-        private readonly List<RegistroZombiePartida> historialZombies = new List<RegistroZombiePartida>();
-        private readonly List<RegistroDanoPartida> danosRecibidos = new List<RegistroDanoPartida>();
-        private readonly List<RegistroEncuentroPartida> encuentros = new List<RegistroEncuentroPartida>();
+        private readonly ColaCircular<RegistroZombiePartida> historialZombies = new ColaCircular<RegistroZombiePartida>();
+        private readonly ColaCircular<RegistroDanoPartida> danosRecibidos = new ColaCircular<RegistroDanoPartida>();
+        private readonly ColaCircular<RegistroEncuentroPartida> encuentros = new ColaCircular<RegistroEncuentroPartida>();
         private readonly Rectangle[] framesZombie = new Rectangle[7];
         private readonly Rectangle[] framesZombieSalvaje = new Rectangle[7];
         private readonly Rectangle[] framesZombieTanque = new Rectangle[7];
@@ -359,6 +361,7 @@ namespace Project2
                 x, y, ancho, alto, vidaMaxima, NombreTipo(tipo), esOleadaEspecial
             );
             historialZombies.Add(zombie.Registro);
+            zombie.IndiceRegistro = historialZombies.Count - 1;
             return zombie;
         }
 
@@ -377,11 +380,22 @@ namespace Project2
         {
             foreach (ZombieInstancia zombie in zombies)
             {
-                zombie.Registro.VidaActual = 0;
+                RegistroZombiePartida registro = zombie.Registro;
+                registro.VidaActual = 0;
+                zombie.Registro = registro;
+                ActualizarRegistroZombie(zombie);
                 velocidadOriginal.Remove(zombie);
             }
 
             zombies.Clear();
+        }
+
+        private void ActualizarRegistroZombie(ZombieInstancia zombie)
+        {
+            if ((uint)zombie.IndiceRegistro < (uint)historialZombies.Count)
+            {
+                historialZombies[zombie.IndiceRegistro] = zombie.Registro;
+            }
         }
 
         private int ContarZombiesActivos()
@@ -470,7 +484,10 @@ namespace Project2
                 }
 
                 zombie.Vida = Math.Max(0, zombie.Vida - Math.Max(1, multiplicadorDano));
-                zombie.Registro.VidaActual = zombie.Vida;
+                RegistroZombiePartida registro = zombie.Registro;
+                registro.VidaActual = zombie.Vida;
+                zombie.Registro = registro;
+                ActualizarRegistroZombie(zombie);
                 Debug.WriteLine($"Zombie alcanzado; vida restante: {zombie.Vida}");
                 if (zombie.Vida == 0)
                 {
@@ -507,12 +524,18 @@ namespace Project2
                 int dano = Math.Max(1, multiplicadorDano);
                 zombie.GolpesEspada += dano;
                 zombie.Vida = Math.Max(0, zombie.Vida - dano);
-                zombie.Registro.VidaActual = zombie.Vida;
+                RegistroZombiePartida registro = zombie.Registro;
+                registro.VidaActual = zombie.Vida;
+                zombie.Registro = registro;
+                ActualizarRegistroZombie(zombie);
                 Debug.WriteLine($"Impacto de espada: {zombie.GolpesEspada}/{golpesNecesarios}");
 
                 if (zombie.GolpesEspada >= golpesNecesarios || zombie.Vida == 0)
                 {
-                    zombie.Registro.VidaActual = 0;
+                    RegistroZombiePartida registroEliminado = zombie.Registro;
+                    registroEliminado.VidaActual = 0;
+                    zombie.Registro = registroEliminado;
+                    ActualizarRegistroZombie(zombie);
                     zombies.RemoveAt(i);
                     velocidadOriginal.Remove(zombie);
                     AgregarPuntaje(puntos);
@@ -583,7 +606,10 @@ namespace Project2
                     Resultado = $"Daño recibido: {danoZombie}",
                     TipoZombie = nombreTipo
                 });
-                zombie.Registro.VidaActual = 0;
+                RegistroZombiePartida registroColision = zombie.Registro;
+                registroColision.VidaActual = 0;
+                zombie.Registro = registroColision;
+                ActualizarRegistroZombie(zombie);
                 zombies.RemoveAt(i);
                 velocidadOriginal.Remove(zombie);
                 RegistrarZombieEliminado(zombie, false);

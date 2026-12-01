@@ -22,12 +22,8 @@ namespace Project2
         private Texture2D ZombieTank;
         private ZombieSpawn zombieSpawn;
         private Texture2D Items;
-        private Texture2D boost;
-        private Texture2D boostatk;
         private Texture2D nivel1;
         private Texture2D nivel2;
-        private Texture2D nivel1texto;
-        private Texture2D nivel2texto;
         private Texture2D pool;
         // private Texture2D inventario;
         // Imagenes del menu //
@@ -35,18 +31,12 @@ namespace Project2
         private Texture2D logo;
         private Texture2D botonJugar;
         private Texture2D exitGame;
-        private Texture2D opciones;
         private Texture2D tecladoZ;
         private Texture2D tecladoX;
         private Texture2D tecladoC;
         private Texture2D teclado1;
         private Texture2D teclado2;
         private Texture2D tecladoEspacio;
-        private Texture2D arma;
-        private Texture2D correr;
-        private Texture2D comer;
-        private Texture2D inventario;
-        private Texture2D atacar;
         private JuegoBase juegoBase;
         private UIGame uiGame;
         //musica
@@ -142,19 +132,13 @@ namespace Project2
                 GraphicsDevice, zombie, Zombiesas, ZombieTank, debugTexture, limitesPasto
             );
             Items = Content.Load<Texture2D>("imagenes/Items");
-            boost = Content.Load<Texture2D>("imagenes/boost");
-            boostatk = Content.Load<Texture2D>("imagenes/boostatk");
             nivel1 = Content.Load<Texture2D>("imagenes/nivel1");
             nivel2 = Content.Load<Texture2D>("imagenes/nivel2");
-            nivel1texto = Content.Load<Texture2D>("imagenes/nivel1texto");
-            nivel2texto = Content.Load<Texture2D>("imagenes/nivel2texto");
             pool = Content.Load<Texture2D>("imagenes/pool");
             // CARGAR IMAGENES DEL MENU
             fondoMenu = Content.Load<Texture2D>("imagenes/FondoMenu");
             logo = Content.Load<Texture2D>("imagenes/logo");
             botonJugar = Content.Load<Texture2D>("imagenes/seleccionar");
-            opciones = Content.Load<Texture2D>("imagenes/opciones"); //FF000000
-
             exitGame = Content.Load<Texture2D>("imagenes/ExitGame");
             tecladoZ = Content.Load<Texture2D>("imagenes/tecladoZ");
             tecladoX = Content.Load<Texture2D>("imagenes/tecladoX");
@@ -162,14 +146,9 @@ namespace Project2
             teclado1 = Content.Load<Texture2D>("imagenes/teclado1");
             teclado2 = Content.Load<Texture2D>("imagenes/teclado2");
             tecladoEspacio = Content.Load<Texture2D>("imagenes/tecladoEspacio");
-            arma = Content.Load<Texture2D>("imagenes/arma");
-            correr = Content.Load<Texture2D>("imagenes/correr"); // FFED1C24
-            comer = Content.Load<Texture2D>("imagenes/comer");
-            inventario = Content.Load<Texture2D>("imagenes/inventario"); // FFED1C24
             Texture2D panelInventario = Content.Load<Texture2D>("imagenes/inventariosprite");
             Texture2D spriteManzana = Content.Load<Texture2D>("imagenes/manzana");
             Texture2D spriteEspada = Content.Load<Texture2D>("imagenes/Espada2");
-            atacar = Content.Load<Texture2D>("imagenes/atacar"); // FFED1C24
             Texture2D pistola = Content.Load<Texture2D>("imagenes/pistola");
 
             // MUSICA
@@ -204,10 +183,11 @@ namespace Project2
             // Crear la UI después de cargar todos los recursos que recibe.
             uiGame = new UIGame(
                 GraphicsDevice, _spriteBatch,
-                fondoMenu, logo, botonJugar, exitGame, opciones,
-                texturaOverlayPausa, nivel1, nivel2, nivel1texto, nivel2texto,
-                Items, boost, boostatk, tecladoZ, tecladoX, tecladoC, teclado1,
-                teclado2, tecladoEspacio, correr, inventario, atacar, arma, comer,
+                fondoMenu, logo, botonJugar, exitGame,
+                texturaOverlayPausa, nivel1, nivel2,
+                Items,
+                tecladoZ, tecladoX, tecladoC, teclado1,
+                teclado2, tecladoEspacio,
                 TipoLetra,
                 fuenteRegistro
             );

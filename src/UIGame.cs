@@ -17,31 +17,19 @@ namespace Project2
         private Texture2D logo;
         private Texture2D botonJugar;
         private Texture2D exitGame;
-        private Texture2D opciones;
         private Texture2D overlay;
 
         // Texturas del menu de niveles
         private Texture2D nivel1;
         private Texture2D nivel2;
-        private Texture2D nivel1texto;
-        private Texture2D nivel2texto;
-
         // Texturas de las opciones
         private Texture2D Items;
-        private Texture2D boost;
-        private Texture2D boostatk;
         private Texture2D tecladoZ;
         private Texture2D tecladoX;
         private Texture2D tecladoC;
         private Texture2D teclado1;
         private Texture2D teclado2;
         private Texture2D tecladoEspacio;
-        private Texture2D correr;
-        private Texture2D inventario;
-        private Texture2D atacar;
-        private Texture2D arma;
-        private Texture2D comer;
-
         private SpriteFont TipoLetra;
         private SpriteFont FuenteRegistro;
 
@@ -72,26 +60,16 @@ namespace Project2
             Texture2D logo,
             Texture2D botonJugar,
             Texture2D exitGame,
-            Texture2D opciones,
             Texture2D overlay,
             Texture2D nivel1,
             Texture2D nivel2,
-            Texture2D nivel1texto,
-            Texture2D nivel2texto,
             Texture2D Items,
-            Texture2D boost,
-            Texture2D boostatk,
             Texture2D tecladoZ,
             Texture2D tecladoX,
             Texture2D tecladoC,
             Texture2D teclado1,
             Texture2D teclado2,
             Texture2D tecladoEspacio,
-            Texture2D correr,
-            Texture2D inventario,
-            Texture2D atacar,
-            Texture2D arma,
-            Texture2D comer,
             SpriteFont TipoLetra,
             SpriteFont fuenteRegistro
         )
@@ -103,29 +81,17 @@ namespace Project2
             this.logo = logo;
             this.botonJugar = botonJugar;
             this.exitGame = exitGame;
-            this.opciones = opciones;
             this.overlay = overlay;
 
             this.nivel1 = nivel1;
             this.nivel2 = nivel2;
-            this.nivel1texto = nivel1texto;
-            this.nivel2texto = nivel2texto;
-
             this.Items = Items;
-            this.boost = boost;
-            this.boostatk = boostatk;
             this.tecladoZ = tecladoZ;
             this.tecladoX = tecladoX;
             this.tecladoC = tecladoC;
             this.teclado1 = teclado1;
             this.teclado2 = teclado2;
             this.tecladoEspacio = tecladoEspacio;
-            this.correr = correr;
-            this.inventario = inventario;
-            this.atacar = atacar;
-            this.arma = arma;
-            this.comer = comer;
-
             this.TipoLetra = TipoLetra;
             this.FuenteRegistro = fuenteRegistro;
 
@@ -153,10 +119,10 @@ namespace Project2
             );
 
             rectOpciones = new Rectangle(
-                (graphicsDevice.Viewport.Width - opciones.Width * 2) / 2,
+                (graphicsDevice.Viewport.Width - (int)(TipoLetra.MeasureString("Controles").X * 2f)) / 2,
                 rectBotonJugar.Bottom + 10,
-                opciones.Width * 2,
-                opciones.Height * 2
+                (int)(TipoLetra.MeasureString("Controles").X * 2f),
+                (int)(TipoLetra.MeasureString("Controles").Y * 2f)
             );
         }
 
@@ -205,10 +171,20 @@ namespace Project2
                 Color.White
             );
 
-            spriteBatch.Draw(
-                opciones,
-                rectOpciones,
-                Color.White
+            Vector2 medidaInfo = TipoLetra.MeasureString("Controles") * 2f;
+            spriteBatch.DrawString(
+                TipoLetra,
+                "Controles",
+                new Vector2(
+                    rectOpciones.Center.X - medidaInfo.X / 2f,
+                    rectOpciones.Center.Y - medidaInfo.Y / 2f
+                ),
+                Color.Black,
+                0f,
+                Vector2.Zero,
+                2f,
+                SpriteEffects.None,
+                0f
             );
 
             spriteBatch.Draw(
@@ -341,8 +317,15 @@ namespace Project2
             );
             Rectangle botonCancelar = new Rectangle(panelConfirmacion.X + 20, panelConfirmacion.Bottom - 48, 180, 34);
             Rectangle botonConfirmar = new Rectangle(panelConfirmacion.Right - 200, panelConfirmacion.Bottom - 48, 180, 34);
-            UsuarioRegistrado usuario = usuariosRegistrados.Find(u => u.Id == idUsuarioPendienteEliminar);
-            string nombre = usuario == null ? "este jugador" : usuario.Nombre;
+            string nombre = "este jugador";
+            foreach (UsuarioRegistrado usuario in usuariosRegistrados)
+            {
+                if (usuario.Id == idUsuarioPendienteEliminar)
+                {
+                    nombre = usuario.Nombre;
+                    break;
+                }
+            }
 
             spriteBatch.Draw(overlay, new Rectangle(0, 0, graphicsDevice.Viewport.Width, graphicsDevice.Viewport.Height), Color.Black * 0.65f);
             spriteBatch.Draw(overlay, panelConfirmacion, Color.DarkSlateGray);
@@ -728,55 +711,6 @@ namespace Project2
                 Color.White
             );
 
-            int escalaSprites = 2;
-            int margenDerecho = 20;
-            int separacionSprites = 8;
-
-            int xItems = graphicsDevice.Viewport.Width
-                - Items.Width * escalaSprites - margenDerecho;
-
-            int yItems = 20;
-
-            spriteBatch.Draw(
-                Items,
-                new Rectangle(
-                    xItems, yItems,
-                    Items.Width * escalaSprites,
-                    Items.Height * escalaSprites
-                ),
-                Color.White
-            );
-
-            int yBoost = yItems + Items.Height * escalaSprites
-                + separacionSprites;
-
-            spriteBatch.Draw(
-                boost,
-                new Rectangle(
-                    graphicsDevice.Viewport.Width
-                    - boost.Width * escalaSprites - margenDerecho,
-                    yBoost,
-                    boost.Width * escalaSprites,
-                    boost.Height * escalaSprites
-                ),
-                Color.White
-            );
-
-            int yBoostAtk = yBoost + boost.Height * escalaSprites
-                + separacionSprites;
-
-            spriteBatch.Draw(
-                boostatk,
-                new Rectangle(
-                    graphicsDevice.Viewport.Width
-                    - boostatk.Width * escalaSprites - margenDerecho,
-                    yBoostAtk,
-                    boostatk.Width * escalaSprites,
-                    boostatk.Height * escalaSprites
-                ),
-                Color.White
-            );
-
             int xTeclado = 20;
             int yTeclado = 20;
             const int separacionTeclados = 8;
@@ -789,6 +723,10 @@ namespace Project2
             int xAccion = xTeclado
                 + anchoMaximoTeclado * 2
                 + separacionTeclados;
+            const float escalaTextoAccion = 1.25f;
+            int yAccion = yTeclado + 4;
+
+            spriteBatch.DrawString(TipoLetra, "Correr", new Vector2(xAccion, yAccion), Color.Black, 0f, Vector2.Zero, escalaTextoAccion, SpriteEffects.None, 0f);
 
             spriteBatch.Draw(
                 tecladoZ,
@@ -800,17 +738,9 @@ namespace Project2
                 Color.White
             );
 
-            spriteBatch.Draw(
-                correr,
-                new Rectangle(
-                    xAccion, yTeclado,
-                    correr.Width * 2,
-                    correr.Height * 2
-                ),
-                Color.White
-            );
-
             yTeclado += tecladoZ.Height * 2 + separacionTeclados;
+            yAccion = yTeclado + 4;
+            spriteBatch.DrawString(TipoLetra, "Inventario", new Vector2(xAccion, yAccion), Color.Black, 0f, Vector2.Zero, escalaTextoAccion, SpriteEffects.None, 0f);
 
             spriteBatch.Draw(
                 tecladoX,
@@ -822,17 +752,9 @@ namespace Project2
                 Color.White
             );
 
-            spriteBatch.Draw(
-                inventario,
-                new Rectangle(
-                    xAccion, yTeclado,
-                    inventario.Width * 2,
-                    inventario.Height * 2
-                ),
-                Color.White
-            );
-
             yTeclado += tecladoX.Height * 2 + separacionTeclados;
+            yAccion = yTeclado + 4;
+            spriteBatch.DrawString(TipoLetra, "Atacar", new Vector2(xAccion, yAccion), Color.Black, 0f, Vector2.Zero, escalaTextoAccion, SpriteEffects.None, 0f);
 
             spriteBatch.Draw(
                 tecladoC,
@@ -844,17 +766,9 @@ namespace Project2
                 Color.White
             );
 
-            spriteBatch.Draw(
-                atacar,
-                new Rectangle(
-                    xAccion, yTeclado,
-                    atacar.Width * 2,
-                    atacar.Height * 2
-                ),
-                Color.White
-            );
-
             yTeclado += tecladoC.Height * 2 + separacionTeclados;
+            yAccion = yTeclado + 4;
+            spriteBatch.DrawString(TipoLetra, "Arma", new Vector2(xAccion, yAccion), Color.Black, 0f, Vector2.Zero, escalaTextoAccion, SpriteEffects.None, 0f);
 
             spriteBatch.Draw(
                 teclado1,
@@ -866,17 +780,9 @@ namespace Project2
                 Color.White
             );
 
-            spriteBatch.Draw(
-                arma,
-                new Rectangle(
-                    xAccion, yTeclado,
-                    arma.Width * 2,
-                    arma.Height * 2
-                ),
-                Color.White
-            );
-
             yTeclado += teclado1.Height * 2 + separacionTeclados;
+            yAccion = yTeclado + 4;
+            spriteBatch.DrawString(TipoLetra, "Arma", new Vector2(xAccion, yAccion), Color.Black, 0f, Vector2.Zero, escalaTextoAccion, SpriteEffects.None, 0f);
 
             spriteBatch.Draw(
                 teclado2,
@@ -888,17 +794,9 @@ namespace Project2
                 Color.White
             );
 
-            spriteBatch.Draw(
-                arma,
-                new Rectangle(
-                    xAccion, yTeclado,
-                    arma.Width * 2,
-                    arma.Height * 2
-                ),
-                Color.White
-            );
-
             yTeclado += teclado2.Height * 2 + separacionTeclados;
+            yAccion = yTeclado + 4;
+            spriteBatch.DrawString(TipoLetra, "Comer", new Vector2(xAccion, yAccion), Color.Black, 0f, Vector2.Zero, escalaTextoAccion, SpriteEffects.None, 0f);
 
             spriteBatch.Draw(
                 tecladoEspacio,
@@ -910,12 +808,18 @@ namespace Project2
                 Color.White
             );
 
+            int xDerecha = graphicsDevice.Viewport.Width - 210;
+            spriteBatch.DrawString(TipoLetra, "Controles", new Vector2(xDerecha, 20), Color.Black);
+            spriteBatch.Draw(Items, new Rectangle(xDerecha, 58, 42, 42), Color.White);
+            spriteBatch.DrawString(TipoLetra, "Objeto boost", new Vector2(xDerecha + 50, 66), Color.Black);
+            spriteBatch.DrawString(TipoLetra, "X2 Boost", new Vector2(xDerecha, 112), Color.Black);
+            spriteBatch.DrawString(TipoLetra, "+ATK", new Vector2(xDerecha, 146), Color.Black);
+
             spriteBatch.Draw(
-                comer,
-                new Rectangle(
-                    xAccion, yTeclado,
-                    comer.Width * 2,
-                    comer.Height * 2
+                exitGame,
+                new Vector2(
+                    0,
+                    graphicsDevice.Viewport.Height - exitGame.Height
                 ),
                 Color.White
             );
@@ -934,6 +838,7 @@ namespace Project2
             const int escalaSpritesNivel = 2;
             const int separacionNiveles = 40;
             const int separacionVerticalTexto = 10;
+            const float escalaTextoNivel = 1.5f;
 
             int anchoNivel1 = nivel1.Width * escalaSpritesNivel;
             int altoNivel1 = nivel1.Height * escalaSpritesNivel;
@@ -943,11 +848,11 @@ namespace Project2
 
             int altoMaximo = Math.Max(altoNivel1, altoNivel2);
 
-            int anchoTextoNivel1 = nivel1texto.Width * escalaSpritesNivel;
-            int altoTextoNivel1 = nivel1texto.Height * escalaSpritesNivel;
+            int anchoTextoNivel1 = (int)(TipoLetra.MeasureString("Nivel 1").X * escalaTextoNivel);
+            int altoTextoNivel1 = (int)(TipoLetra.LineSpacing * escalaTextoNivel);
 
-            int anchoTextoNivel2 = nivel2texto.Width * escalaSpritesNivel;
-            int altoTextoNivel2 = nivel2texto.Height * escalaSpritesNivel;
+            int anchoTextoNivel2 = (int)(TipoLetra.MeasureString("Nivel 2").X * escalaTextoNivel);
+            int altoTextoNivel2 = (int)(TipoLetra.LineSpacing * escalaTextoNivel);
 
             int altoMaximoTexto = Math.Max(
                 altoTextoNivel1,
@@ -1029,8 +934,8 @@ namespace Project2
             spriteBatch.Draw(nivel1, rectNivel1, Color.White);
             spriteBatch.Draw(nivel2, rectNivel2, Color.White);
 
-            spriteBatch.Draw(nivel1texto, rectTextoNivel1, Color.White);
-            spriteBatch.Draw(nivel2texto, rectTextoNivel2, Color.White);
+            DibujarTextoCentrado("Nivel 1", rectTextoNivel1, TipoLetra);
+            DibujarTextoCentrado("Nivel 2", rectTextoNivel2, TipoLetra);
 
             spriteBatch.Draw(
                 exitGame,
