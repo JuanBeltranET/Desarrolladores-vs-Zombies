@@ -251,7 +251,7 @@ namespace Project2
             {
                 spriteBatch.DrawString(
                     FuenteRegistro,
-                    "Aún no hay jugadores guardados.",
+                    "Aun no hay jugadores guardados.",
                     new Vector2(panel.Center.X + 12, panel.Y + 86),
                     Color.LightGray
                 );
