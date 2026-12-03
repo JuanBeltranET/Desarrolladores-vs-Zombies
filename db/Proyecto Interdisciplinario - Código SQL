@@ -28,7 +28,9 @@ CREATE TABLE Catálogo_de_zombies (
     tipo_movimiento VARCHAR(50) NOT NULL,
     daño INT NOT NULL,
     nombre VARCHAR(50) NOT NULL,
-    PRIMARY KEY (zombie_type_id)
+    PRIMARY KEY (zombie_type_id),
+id_Partidas INT NOT NULL,
+ FOREIGN KEY (id_Partidas) REFERENCES Partidas(id_Partidas)
 );
 
 CREATE TABLE Instancias_Activas_por_Sesion (
