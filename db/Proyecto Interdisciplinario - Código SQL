@@ -89,6 +89,9 @@ CREATE TABLE Estado_final_de_la_partida (
     id_Partidas INT NOT NULL,
     PRIMARY KEY (id_game_state),
     FOREIGN KEY (id_Partidas) REFERENCES Partidas(id_Partidas)
+    idRankingFK int not null,
+    FOREIGN KEY (idRankingFK) REFERENCES Ranking(idRanking)
+
 );
 CREATE TABLE Ranking(
     idRanking int not null AUTO_INCREMENT,
