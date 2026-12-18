@@ -93,9 +93,10 @@ CREATE TABLE Estado_final_de_la_partida (
 CREATE TABLE Ranking(
     idRanking int not null AUTO_INCREMENT,
     PRIMARY KEY (idRanking),
-    puntaje int not null,
     id_playersFK int not null,
     FOREIGN KEY (id_playersFK) REFERENCES datos_de_usuario(id_players),
     id_PartidasFK INT NOT null,
-    FOREIGN KEY (id_PartidasFK) REFERENCES partidas(id_Partidas)
+    FOREIGN KEY (id_PartidasFK) REFERENCES partidas(id_Partidas),
+    id_game_stateFK int not null,
+    FOREIGN KEY (id_game_stateFK) REFERENCES estado_final_de_la_partida(id_game_state)
     );
